@@ -23,6 +23,10 @@ public class MultiScoreboardConfig {
 
     private MultiScoreboardConfig(Properties properties, Path configPath, @Nullable String configVersion, String modVersion) {
         scoreboardPosition = ScoreboardPosition.fromName(properties.getProperty(SCOREBOARD_POSITION_NAME));
+        if(scoreboardPosition == null) {
+            MultiScoreboard.LOGGER.warn("Encountered invalid scoreboard position in config file: {}, using default", properties.getProperty(SCOREBOARD_POSITION_NAME));
+            scoreboardPosition = ScoreboardPosition.fromName(configDefaults.getProperty(SCOREBOARD_POSITION_NAME));
+        }
         this.configPath = configPath;
         this.modVersion = modVersion;
         if (configVersion == null)
@@ -95,13 +99,14 @@ public class MultiScoreboardConfig {
             return name;
         }
 
+        @Nullable
         public static ScoreboardPosition fromName(String name) {
             for (var position : values()) {
-                if (position.name.equals(name)) {
+                if (position.name.equalsIgnoreCase(name)) {
                     return position;
                 }
             }
-            return CENTER_RIGHT;
+            return null;
         }
     }
 }
