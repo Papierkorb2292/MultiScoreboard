@@ -6,7 +6,11 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.ServerPlayerSuggestionContext;
+import net.minecraft.commands.arguments.StringArgument;
+import net.minecraft.commands.suggestions.SuggestionContext;
+import net.minecraft.commands.suggestions.SuggestionProviders;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.commands.ArgProvider;
 import net.minecraft.server.commands.data.DataAccessor;
 import net.minecraft.commands.arguments.NbtPathArgument;
@@ -50,7 +54,7 @@ public abstract class DataCommandsMixin {
                                                                 null
                                                         ))
                                                         .then(
-                                                                Commands.argument("name", StringArgumentType.string())
+                                                                Commands.argument("name", StringArgument.string())
                                                                         .executes(context -> multiScoreboard$executeDisplaySidebar(
                                                                                 context.getSource(),
                                                                                 targetProvider.access(context),
@@ -68,11 +72,11 @@ public abstract class DataCommandsMixin {
                                 )
                         )
                         .then(Commands.literal("remove")
-                                .then(Commands.argument("name", StringArgumentType.string())
-                                        .suggests((CommandContext<CommandSourceStack> context, SuggestionsBuilder builder) -> {
-                                            var nbtSidebarManager = ((ServerNbtSidebarManagerContainer)context.getSource().getServer()).multiScoreboard$getNbtSidebarManager();
-                                            return SharedSuggestionProvider.suggest(nbtSidebarManager.getNames().stream().map(StringArgumentType::escapeIfRequired), builder);
-                                        })
+                                .then(Commands.argument("name", StringArgument.string())
+                                        .suggests(SuggestionProviders.serverOnly((MinecraftServer server, CommandContext<? extends SuggestionContext> _, SuggestionsBuilder builder) -> {
+                                            var nbtSidebarManager = ((ServerNbtSidebarManagerContainer)server).multiScoreboard$getNbtSidebarManager();
+                                            return SuggestionContext.suggest(nbtSidebarManager.getNames().stream().map(StringArgumentType::escapeIfRequired), builder);
+                                        }))
                                         .executes(context -> multiScoreboard$removeNbtSidebarByName(
                                                 context.getSource(),
                                                 StringArgumentType.getString(context, "name")

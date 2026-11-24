@@ -4,18 +4,19 @@ import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.Suggestions;
-import net.minecraft.commands.SharedSuggestionProvider;
+import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import net.minecraft.commands.arguments.ScoreHolderArgument;
 import net.minecraft.commands.arguments.ObjectiveArgument;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.suggestions.SuggestionContext;
+import net.minecraft.commands.suggestions.SuggestionProviders;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.commands.ScoreboardCommand;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.scores.DisplaySlot;
-import net.minecraft.world.scores.Objective;
-import net.minecraft.world.scores.PlayerScoreEntry;
-import net.minecraft.world.scores.Scoreboard;
+import net.minecraft.world.scores.*;
 import net.papierkorb2292.multiscoreboard.MultiScoreboard;
 import net.papierkorb2292.multiscoreboard.MultiScoreboardSidebarInterface;
 import org.spongepowered.asm.mixin.Mixin;
@@ -108,18 +109,24 @@ public class ScoreboardCommandMixin {
                             return count;
                         })
                         .then(Commands.argument("target", ScoreHolderArgument.scoreHolder())
-                                .suggests((context, suggestionsBuilder) -> {
-                                    var objective = ObjectiveArgument.getObjective(context, "objective");
+                                .suggests(SuggestionProviders.serverOnly((MinecraftServer server, CommandContext<? extends SuggestionContext> context, SuggestionsBuilder suggestionsBuilder) -> {
+                                    var objectiveId = context.getArgument("objective", String.class);
+                                    var objective = server.getScoreboard().getObjective(objectiveId);
+                                    if(objective == null)
+                                        return Suggestions.empty();
                                     var entries = objective.getScoreboard().listPlayerScores(objective);
 
-                                    var selectorFuture = ScoreHolderArgument.SUGGEST_SCORE_HOLDERS.getSuggestions(context, suggestionsBuilder);
-                                    return SharedSuggestionProvider.suggest(entries, suggestionsBuilder, PlayerScoreEntry::owner, entry -> entry::owner)
+                                    @SuppressWarnings("unchecked")
+                                    var selectorFuture = ScoreHolderArgument.SUGGEST_SCORE_HOLDERS.getSuggestions((CommandContext<CommandSourceStack>)(Object)context, suggestionsBuilder);
+                                    return SuggestionContext.suggest(entries, suggestionsBuilder, PlayerScoreEntry::owner, entry -> entry::owner)
                                             .thenCombine(selectorFuture, (Suggestions nameSuggestions, Suggestions selectorSuggestions) ->
                                                     Suggestions.merge(suggestionsBuilder.getInput(), List.of(nameSuggestions, selectorSuggestions)));
-                                })
+                                }))
                                 .executes(context -> {
                                     var objective = ObjectiveArgument.getObjective(context, "objective");
-                                    var target = ScoreHolderArgument.getName(context, "target").getScoreboardName();
+                                    var target = ScoreHolderArgument.getName(context, "target", server ->
+                                        objective.getScoreboard().listPlayerScores(objective).stream().map(entry -> ScoreHolder.forNameOnly(entry.owner())).toList()
+                                    ).getScoreboardName();
                                     var added = ((MultiScoreboardSidebarInterface)context.getSource().getServer().getScoreboard()).multiScoreboard$toggleSingleScoreSidebar(objective, target);
                                     if (added) {
                                         context.getSource().sendSuccess(() -> Component.translatable("multiscoreboard.commands.scoreboard.objectives.display.indivSidebar.added", target, objective.getDisplayName()), false);

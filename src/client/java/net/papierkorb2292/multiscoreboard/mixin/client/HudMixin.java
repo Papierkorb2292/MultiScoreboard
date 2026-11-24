@@ -38,7 +38,7 @@ public abstract class HudMixin {
     public abstract Font getFont();
 
     @WrapOperation(
-            method = "extractScoreboardSidebar(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/DeltaTracker;)V",
+            method = "extractScoreboardSidebar(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V",
             at = @At(
                     value = "INVOKE",
                     target = "Lnet/minecraft/client/gui/Hud;displayScoreboardSidebar(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/world/scores/Objective;)V"
@@ -67,10 +67,10 @@ public abstract class HudMixin {
     }
 
     @Inject(
-            method = "extractScoreboardSidebar(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/DeltaTracker;)V",
+            method = "extractScoreboardSidebar(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V",
             at = @At("TAIL")
     )
-    private void multiScoreboard$renderSidebarObjectives(GuiGraphicsExtractor context, DeltaTracker tickCounter, CallbackInfo ci, @Local(ordinal = 1) Objective teamObjective, @Share("sidebarHeights") LocalRef<Map<SidebarRenderable, Integer>> sidebarHeightsRef) {
+    private void multiScoreboard$renderSidebarObjectives(GuiGraphicsExtractor context, CallbackInfo ci, @Local(name = "displayObjective") Objective teamObjective, @Share("sidebarHeights") LocalRef<Map<SidebarRenderable, Integer>> sidebarHeightsRef) {
         if(!MultiScoreboardClient.useMultiScoreboard()) return;
         var noTeamScoreboard = sidebarHeightsRef.get() == null;
         var totalHeight = 0;
@@ -98,7 +98,7 @@ public abstract class HudMixin {
         }
         while(sorted.hasNext()) {
             var renderable = sorted.next();
-            renderable.getKey().render(context, (Hud)(Object)this, tickCounter);
+            renderable.getKey().render(context, (Hud)(Object)this, context.deltaTracker());
             context.pose().translate(0, renderable.getValue() + MultiScoreboardClient.sidebarGap);
         }
 
@@ -106,7 +106,7 @@ public abstract class HudMixin {
     }
 
     @ModifyExpressionValue(
-            method = "extractScoreboardSidebar(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/DeltaTracker;)V",
+            method = "extractScoreboardSidebar(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V",
             at = @At(
                     value = "INVOKE",
                     target = "Lnet/minecraft/world/scores/Scoreboard;getDisplayObjective(Lnet/minecraft/world/scores/DisplaySlot;)Lnet/minecraft/world/scores/Objective;",

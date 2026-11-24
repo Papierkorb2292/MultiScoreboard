@@ -47,7 +47,7 @@ public class ServerNbtSidebarManager extends SavedData {
 
     static {
         try {
-            ROOT_PATH = new NbtPathArgument().parse(new StringReader(""));
+            ROOT_PATH = NbtPathArgument.nbtPath().parse(new StringReader(""));
         } catch (CommandSyntaxException e) {
             throw new RuntimeException(e);
         }
